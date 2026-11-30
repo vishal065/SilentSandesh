@@ -26,8 +26,8 @@ const Page = () => {
   const content = watch("message");
 
   function getRandomQuestions(questions: string[]) {
-    const shuffled = questions.sort(() => 0.5 - Math.random()); // Shuffle the array
-    return shuffled.slice(0, 3); // Return the first 'count' items
+    const shuffled = [...questions].sort(() => 0.5 - Math.random());
+    return shuffled.slice(0, 3);
   }
 
   const suggestMessage = async () => {
@@ -74,7 +74,13 @@ const Page = () => {
       const data = await response.json();
 
       setSuggestedMessage(data.data.split("||"));
-    } catch (error) {
+    } catch {
+      setSuggestedMessage(getRandomQuestions(questions));
+      toast({
+        title: "AI suggestions unavailable",
+        description: "Showing built-in suggestions instead.",
+        variant: "destructive",
+      });
     } finally {
       setLoadingSuggestMessage(false);
     }

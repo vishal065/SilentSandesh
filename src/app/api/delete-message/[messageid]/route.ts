@@ -7,10 +7,10 @@ import apiError from "@/helpers/ApiError";
 
 export async function DELETE(
   req: Request,
-  { params }: { params: { messageid: string } }
+  { params }: { params: Promise<{ messageid: string }> }
 ) {
   dbConnect();
-  const messageID = params.messageid;
+  const { messageid: messageID } = await params;
   const session = await getServerSession(authOptions);
   const user = session?.user as User;
   if (!session || !user) {
@@ -28,6 +28,6 @@ export async function DELETE(
   } catch (error) {
     console.error(error);
 
-    apiError(false, "Failed to delete message", 500);
+    return apiError(false, "Failed to delete message", 500);
   }
 }

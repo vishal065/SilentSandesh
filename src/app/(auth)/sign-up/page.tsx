@@ -55,7 +55,7 @@ const Page = () => {
       toast({
         title: "Failed to register user",
         description: errorMessage,
-        variant: "default",
+        variant: "destructive",
       });
     } finally {
       setIsSubmitting(false);

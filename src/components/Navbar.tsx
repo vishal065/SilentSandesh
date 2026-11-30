@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useSyncExternalStore } from "react";
 import { signOut, useSession } from "next-auth/react";
 import { User } from "next-auth";
 import { Button } from "./ui/button";
@@ -14,6 +14,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
+const subscribeToClient = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
+
 const Navbar = () => {
   const { data: session, status } = useSession();
   // Just a slight correction. It is Object destructuring with renaming. So data.user would also be fine if not renamed.
@@ -22,13 +26,15 @@ const Navbar = () => {
 
   const router = useRouter();
 
-  const [isClient, setIsClient] = useState(false);
+  const isClient = useSyncExternalStore(
+    subscribeToClient,
+    getClientSnapshot,
+    getServerSnapshot
+  );
 
   const { setTheme } = useTheme();
 
   useEffect(() => {
-    setIsClient(true); // The component is now rendered in the browser
-
     if (!session && window?.location.pathname === `/my-dashboard`) {
       router.replace(`/sign-in`);
     }

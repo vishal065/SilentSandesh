@@ -27,7 +27,7 @@ const MessageCard = ({ message, onMessageDelete }: MessageCardProps) => {
       `/api/delete-message/${message?._id}`
     );
     toast({ title: response.data.message });
-    onMessageDelete(message?._id as string);
+    onMessageDelete(String(message._id));
   };
   const date = new Date(message?.createdAt);
  const readableDateIST = date.toLocaleString("en-IN", {

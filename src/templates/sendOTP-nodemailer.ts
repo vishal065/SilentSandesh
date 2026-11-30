@@ -13,54 +13,39 @@ type templateProp = {
   hour: number;
 };
 
-export async function SendMailTemplate(email: string, template: templateProp) {
-  try {
-    const mailtransporter: mailer.Transporter<
-      SMTPTransport.SentMessageInfo,
-      SMTPTransport.Options
-    > = mailer.createTransport({
-      service: "gmail",
-      secure: true,
-      auth: {
-        user: process.env.AUTH_MAIL,
-        pass: process.env.AUTH_PASS,
-      },
-      tls: {
-        rejectUnauthorized: false,
-      },
-      debug: true,
-    });
-    // Recreate __dirname behavior in ES module
-    // const __filename = fileURLToPath(import.meta.url);
+export async function SendMailTemplate(
+  email: string,
+  template: templateProp
+): Promise<SMTPTransport.SentMessageInfo> {
+  const user = process.env.AUTH_MAIL;
+  const pass = process.env.AUTH_PASS;
 
-    // const __dirname = path.dirname(__filename);
-
-    //! Note templatePath is not working in production;
-    // const templatePath = path.join(__dirname, "src", "templates", template.url); //(__dirname,"inner folder if any", template.url);
-
-    const absoulutePath = path.join(
-      process.cwd(),
-      "src",
-      "templates",
-      "sendOTP-nodemailer.ejs"
-    );
-  
-
-    const templatefile = fs.readFileSync(absoulutePath, "utf-8");
-
-    const html = ejs.render(templatefile, template);
-
-    const mailingdetail = {
-      from: process.env.AUTH_MAIL,
-      to: email,
-      subject: "Verification Code",
-      html,
-    };
-
-    const resp = await mailtransporter.sendMail(mailingdetail);
-
-    return resp;
-  } catch (error) {
-    console.error("Error sending email:", error);
+  if (!user || !pass) {
+    throw new Error("AUTH_MAIL and AUTH_PASS must be configured");
   }
+
+  const mailtransporter: mailer.Transporter<
+    SMTPTransport.SentMessageInfo,
+    SMTPTransport.Options
+  > = mailer.createTransport({
+    service: "gmail",
+    secure: true,
+    auth: { user, pass },
+  });
+
+  const absolutePath = path.join(
+    process.cwd(),
+    "src",
+    "templates",
+    "sendOTP-nodemailer.ejs"
+  );
+  const templateFile = fs.readFileSync(absolutePath, "utf-8");
+  const html = ejs.render(templateFile, template);
+
+  return mailtransporter.sendMail({
+    from: user,
+    to: email,
+    subject: "Verification Code",
+    html,
+  });
 }

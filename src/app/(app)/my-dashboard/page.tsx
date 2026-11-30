@@ -28,15 +28,19 @@ const Page = () => {
   // Just a slight correction. It is Object destructuring with renaming. So data.user would also be fine if not renamed.
   const { username } = (session?.user as User) || {};
 
-  const form = useForm({ resolver: zodResolver(acceptMessageValidator) });
-  const { register, watch, setValue } = form;
-
-  const acceptMessages = watch("acceptMessages");
+  const form = useForm({
+    resolver: zodResolver(acceptMessageValidator),
+    defaultValues: { acceptMessages: false },
+  });
+  const { watch, setValue } = form;
+  const acceptMessages = watch("acceptMessages", false);
 
   // -------------- delete messages -------------------
 
   const handleDeleteMessage = (messageId: string) => {
-    setMessages(messages?.filter((message) => message._id !== messageId));
+    setMessages(
+      messages?.filter((message) => message._id.toString() !== messageId)
+    );
   };
 
   const fetchAcceptMessage = useCallback(async () => {
@@ -92,12 +96,13 @@ const Page = () => {
 
   // -------------- user switch accepting messages ----------------
 
-  const handleSwitchChange = async () => {
+  const handleSwitchChange = async (acceptMessages: boolean) => {
+    setIsSwitchLoading(true);
     try {
       const response = await messageServices.switchAcceptMessages({
-        acceptMessages: !acceptMessages,
+        acceptMessages,
       });
-      setValue("acceptMessages", !acceptMessages);
+      setValue("acceptMessages", acceptMessages);
       toast({ title: response.data?.message, variant: "default" });
     } catch (error) {
       const axiosError = error as AxiosError<ApiResponse>;
@@ -106,6 +111,8 @@ const Page = () => {
         description: axiosError.response?.data.message,
         variant: "destructive",
       });
+    } finally {
+      setIsSwitchLoading(false);
     }
   };
 
@@ -160,12 +167,8 @@ const Page = () => {
       </div>
       <div className="mb-4">
         <Switch
-          {...register("acceptMessages")}
           checked={acceptMessages}
-          onCheckedChange={(checked) => {
-            setValue("acceptMessages", checked); // manually set value on change
-            handleSwitchChange(); // call your switch handler
-          }}
+          onCheckedChange={handleSwitchChange}
           disabled={isSwitchLoading}
         />
         <span className="ml-2">

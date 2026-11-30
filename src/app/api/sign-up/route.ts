@@ -1,16 +1,12 @@
-// import { sendVerificationEmail } from "@/helpers/sendVerificationEmail";
 import dbConnect from "@/lib/dbConnect";
 import UserModel from "@/model/User.model";
 import { SendMailTemplate } from "@/templates/sendOTP-nodemailer";
 import bcrypt from "bcrypt";
-// import { ApiResponse } from "@/types/ApiResponse";
-// import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(req: Request) {
   await dbConnect();
   try {
     const data = await req.json();
-    // const { username, email, password } = await req.json();
     const username: string = data.username.toString().toLowerCase();
     const email = data.email.toString().toLowerCase();
     const password = data.password;
@@ -25,10 +21,9 @@ export async function POST(req: Request) {
       existingUserVerifiedByUsername.length > 0
     ) {
       return Response.json({
-        status: 400,
         success: false,
         message: "Username already taken",
-      });
+      }, { status: 409 });
     }
 
     const existingUserByEmail = await UserModel.findOne({ email });
@@ -40,16 +35,14 @@ export async function POST(req: Request) {
     if (existingUserByEmail) {
       if (existingUserByEmail.isVerified) {
         return Response.json({
-          status: 400,
           success: false,
           message: "user already exist with this email",
-        });
+        }, { status: 409 });
       } else {
         const hashPassword = bcrypt.hashSync(password, 10);
         existingUserByEmail.password = hashPassword;
         existingUserByEmail.verifyCode = verifyCode;
         existingUserByEmail.verifyCodeExpire = expireDate;
-        // existingUserByEmail.verifyCodeExpire = new Date(Date.now() + 3600000);
         await existingUserByEmail.save();
       }
     } else {
@@ -75,27 +68,25 @@ export async function POST(req: Request) {
       OTP: verifyCode,
       hour: 1,
     };
-    const emailResponse = await SendMailTemplate(email, template);
-
-    if (!emailResponse) {
+    try {
+      await SendMailTemplate(email, template);
+    } catch (error) {
+      console.error("Failed to send verification email", error);
       return Response.json({
-        status: 500,
         success: false,
-        message: "Failed to send OTP",
-      });
+        message: "Failed to send verification email. Please try again later.",
+      }, { status: 502 });
     }
 
     return Response.json({
-      status: 201,
       success: true,
       message: "user registered successfully. please verify your email",
-    });
+    }, { status: 201 });
   } catch (error) {
     console.error("failed to Register user", error);
     return Response.json({
-      status: 500,
       success: false,
       message: "failed to register User",
-    });
+    }, { status: 500 });
   }
 }
