@@ -2,8 +2,7 @@ import mailer from "nodemailer";
 import ejs from "ejs";
 import path from "path";
 import fs from "fs";
-import SMTPTransport from "nodemailer/lib/smtp-transport";
-// import { fileURLToPath } from "url";
+import SMTPPool from "nodemailer/lib/smtp-pool";
 
 type templateProp = {
   url: string;
@@ -13,10 +12,15 @@ type templateProp = {
   hour: number;
 };
 
+let mailTransporter:
+  | mailer.Transporter<SMTPPool.SentMessageInfo, SMTPPool.Options>
+  | undefined;
+let templateFilePromise: Promise<string> | undefined;
+
 export async function SendMailTemplate(
   email: string,
   template: templateProp
-): Promise<SMTPTransport.SentMessageInfo> {
+): Promise<SMTPPool.SentMessageInfo> {
   const user = process.env.AUTH_MAIL;
   const pass = process.env.AUTH_PASS;
 
@@ -24,25 +28,29 @@ export async function SendMailTemplate(
     throw new Error("AUTH_MAIL and AUTH_PASS must be configured");
   }
 
-  const mailtransporter: mailer.Transporter<
-    SMTPTransport.SentMessageInfo,
-    SMTPTransport.Options
-  > = mailer.createTransport({
+  const transporter = (mailTransporter ??= mailer.createTransport({
     service: "gmail",
     secure: true,
+    pool: true,
+    maxConnections: 1,
     auth: { user, pass },
-  });
+  }));
 
-  const absolutePath = path.join(
-    process.cwd(),
-    "src",
-    "templates",
-    "sendOTP-nodemailer.ejs"
-  );
-  const templateFile = fs.readFileSync(absolutePath, "utf-8");
+  if (!templateFilePromise) {
+    templateFilePromise = fs.promises
+      .readFile(
+        path.join(process.cwd(), "src", "templates", "sendOTP-nodemailer.ejs"),
+        "utf-8"
+      )
+      .catch((error: unknown) => {
+        templateFilePromise = undefined;
+        throw error;
+      });
+  }
+  const templateFile = await templateFilePromise;
   const html = ejs.render(templateFile, template);
 
-  return mailtransporter.sendMail({
+  return transporter.sendMail({
     from: user,
     to: email,
     subject: "Verification Code",

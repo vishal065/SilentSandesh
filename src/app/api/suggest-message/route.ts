@@ -22,8 +22,9 @@ export async function POST() {
     const text = await generateText({
       model,
       prompt,
-      maxOutputTokens: 200,
+      maxOutputTokens: 100,
       maxRetries: 0,
+      abortSignal: AbortSignal.timeout(15_000),
     });
 
     // const result = await streamText({

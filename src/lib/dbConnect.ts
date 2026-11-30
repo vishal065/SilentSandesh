@@ -1,28 +1,33 @@
 import mongoose from "mongoose";
 
-type ConnectionObject = {
-  isConnected?: number;
+type MongooseCache = {
+  promise: Promise<typeof mongoose> | null;
 };
 
-const connection: ConnectionObject = {};
+const globalForMongoose = globalThis as typeof globalThis & {
+  mongooseCache?: MongooseCache;
+};
 
-//node js and c++ dono m void ka context alag alag h
-//means in term of nodejs void ka mtlb Promise toh return kr he rha h but promise kis type ka h muje nhi parwah
+const cached = (globalForMongoose.mongooseCache ??= { promise: null });
+
 async function dbConnect(): Promise<void> {
-  if (connection.isConnected) {
-    console.log("already connected to database");
-    return;
+  if (!process.env.MONGODB_URI) {
+    throw new Error("MONGODB_URI must be configured");
   }
-  try {
 
-    const db = await mongoose.connect(process.env.MONGODB_URI!, {
-      dbName: "silentsandesh",
-    });
-    connection.isConnected = db.connections[0].readyState;
-    console.log("DB connected successfully");
+  if (mongoose.connection.readyState === 1) return;
+  if (mongoose.connection.readyState === 0) cached.promise = null;
+
+  cached.promise ??= mongoose.connect(process.env.MONGODB_URI, {
+    dbName: "silentsandesh",
+    maxPoolSize: 10,
+  });
+
+  try {
+    await cached.promise;
   } catch (error) {
-    console.log("Database connection failed", error);
-    process.exit(1);
+    cached.promise = null;
+    throw error;
   }
 }
 

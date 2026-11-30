@@ -47,7 +47,7 @@ const Page = () => {
         description: response.data.message,
         variant: "default",
       });
-      router.replace(`/verify/${username}`);
+      router.replace(`/verify/${data.username}`);
     } catch (error) {
     
       const axiosError = error as AxiosError<ApiResponse>;

@@ -4,29 +4,27 @@ import { SendMailTemplate } from "@/templates/sendOTP-nodemailer";
 import bcrypt from "bcrypt";
 
 export async function POST(req: Request) {
-  await dbConnect();
   try {
+    await dbConnect();
     const data = await req.json();
     const username: string = data.username.toString().toLowerCase();
     const email = data.email.toString().toLowerCase();
     const password = data.password;
 
-    const existingUserVerifiedByUsername = await UserModel.find({
-      username,
-      isVerified: true,
-    });
+    const [existingUserVerifiedByUsername, existingUserByEmail] =
+      await Promise.all([
+        UserModel.findOne({ username, isVerified: true })
+          .select("_id")
+          .lean(),
+        UserModel.findOne({ email }),
+      ]);
 
-    if (
-      existingUserVerifiedByUsername &&
-      existingUserVerifiedByUsername.length > 0
-    ) {
+    if (existingUserVerifiedByUsername) {
       return Response.json({
         success: false,
         message: "Username already taken",
       }, { status: 409 });
     }
-
-    const existingUserByEmail = await UserModel.findOne({ email });
 
     const verifyCode = Math.floor(100000 + Math.random() * 900000).toString();
     const expireDate = new Date();
@@ -39,14 +37,14 @@ export async function POST(req: Request) {
           message: "user already exist with this email",
         }, { status: 409 });
       } else {
-        const hashPassword = bcrypt.hashSync(password, 10);
+        const hashPassword = await bcrypt.hash(password, 10);
         existingUserByEmail.password = hashPassword;
         existingUserByEmail.verifyCode = verifyCode;
         existingUserByEmail.verifyCodeExpire = expireDate;
         await existingUserByEmail.save();
       }
     } else {
-      const hashPassword = bcrypt.hashSync(password, 10);
+      const hashPassword = await bcrypt.hash(password, 10);
 
       const newUser = new UserModel({
         username,

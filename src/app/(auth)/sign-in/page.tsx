@@ -36,36 +36,42 @@ const Page = () => {
 
   const onSubmit = async (data: z.infer<typeof signInValidator>) => {
     setIsSubmitting(true);
-    const response = await signIn("credentials", {
-      redirect: false,
-      identifier: data.identifier,
-      password: data.password,
-    });
-    if (response?.error) {
-      setIsSubmitting(false);
-      if (response.error === "CredentialsSignIn") {
-        toast({
-          title: "Login Failed",
-          description: "Incorrect username or password",
-          variant: "destructive",
-        });
-      } else {
-        setIsSubmitting(false);
-        toast({
-          title: "Login Failed Error",
-          description: response.error,
-          variant: "destructive",
-        });
+    try {
+      const response = await signIn("credentials", {
+        redirect: false,
+        identifier: data.identifier,
+        password: data.password,
+      });
+      if (response?.error) {
+        if (response.error === "CredentialsSignIn") {
+          toast({
+            title: "Login Failed",
+            description: "Incorrect username or password",
+            variant: "destructive",
+          });
+        } else {
+          toast({
+            title: "Login Failed Error",
+            description: response.error,
+            variant: "destructive",
+          });
+        }
+      } else if (response?.url) {
+        router.replace(`/my-dashboard`);
       }
-    }
-    if (response?.url) {
+    } catch {
+      toast({
+        title: "Login Failed",
+        description: "Could not reach the authentication service. Try again.",
+        variant: "destructive",
+      });
+    } finally {
       setIsSubmitting(false);
-      router.replace(`/my-dashboard`);
     }
   };
 
   useEffect(() => {
-    if (!session === null && status == "authenticated") {
+    if (session && status === "authenticated") {
       router.replace(`/my-dashboard`);
     }
   }, [status, session, router]);
